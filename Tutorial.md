@@ -572,9 +572,9 @@ bar            │ arb                 │ bar                 │ arb
 Of course, the beginning of a section is not necessarily "BEGIN SECTION" ! This is only an example, but in this example,
 it is indeed the string that we want to match.
 
-To define a section, there are two python function : `beginSection()` and `endSection()`
+To define a section, there are two python functions : `beginSection()` and `endSection()`
 
-The template that would produce previous result would look like this one :
+The template that would produce the previous result would look like this one :
 
 ```
 ## # {{__skbs_template__}}
@@ -598,19 +598,23 @@ arb
 
 By default, `beginSection()` matches its next line, and `endSection()` its previous line.
 
-The number of line to match after (or before for `endSection()`) with the `n` argument (the first one).
+The number and the location of line to match is set with the `m` and `n` argument to `beginSection`, `endSection` and also `placeholder` that we will see just after.
+`m` is the first line to match relative to what we want to define, and `n` is the "past-the-end" line.
+
+For example to match 2 lines before and one after, set `m = -2` and `n = 1`.
 
 Internally, the algorithm knows where are the section from the virtual output thanks to the `beginSection()`/`endSection()` calls.
-Then, for each line from the original file, it checks for the first section which beginning matches the line. Then it steps lines in the file until the end of the section matches (or the end of file). Once the beginning and the end of the section matched, the section is popped to avoid matching again.
+Then, for each line from the original file, it checks for the first section which beginning matches the line. Then it steps lines in the file until the end of the section matches. Once the beginning and the end of the section matched, the section is popped to avoid matching again. If the end of file is reached without finding the end of the section, it tries the next one.
 Once The end of file is reached, the replacements are made according to the rules above.
 
 This way, sections can be dynamically created, and matched in an intuitive way, even across for loops... The only limitation as of v2.1 is that sections cannot be nested (They will in some future versions).
 
 `beginSection` and `endSection` also accept a `cb` callback parameter. It should be a function `cb(lines:list[str], i:int) -> bool` where `lines` is a `list` of all the lines in the original file, and i the index of the current line.
-This callback should return True if lines[i] is the first line in section (when passed to `beginSection`) or the line just after the last line of the section (for `endSection`).
+This callback should return `True` if `lines[i]` is the first line in section (when passed to `beginSection`) or the line just after the last line of the section (for `endSection`).
 
-`beginSection` also accept an `overwrite` parameter. When set to True, the content from the original file's section will always be used, and when False, the content from virtual output will. If left unset or None, it behaves like the previous example.
-It can also be to a callable object with this signature : `overwrite(original: list[str], virtual: list[str], ctx: Callable[[], 'Context']) -> list[str]`. Where `origninal` and `virtual` are respectively the content of the matched section. `ctx` is a callable to obtain the context, it returns an object with the following attributes read-only:
+`beginSection` also accepts an `overwrite` parameter. When set to `True`, the content from the original file's section will always be used, and when `False`, the content from virtual output will. If left unset or None, it behaves like the previous example.
+
+It can also be to a callable object with this signature : `overwrite(original: list[str], virtual: list[str], ctx: Callable[[], 'Context']) -> list[str]`. Where `origninal` and `virtual` are the content of the matched sections, and `ctx` is a callable to obtain the context. It returns an object with the following attributes (read-only):
 
  - `o` : Original file :
     - `o.lines` : original file lines
