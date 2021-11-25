@@ -78,6 +78,8 @@ This section will cover only the very basic, without too much explanation, see i
 
 You may also find the [[API_Reference]] useful
 
+------
+
 Install the default-provided templates :
 ```
 skbs install-default
@@ -90,6 +92,7 @@ skbs gen @skbs.sft @help
 #or
 skbs gen @skbs.sft foo_bar -- --help
 ```
+------
 
 To create a self-contained single file template:
 ```
@@ -114,6 +117,7 @@ Other lines are printed as they are (possibly multiple time if the python execut
 
 This syntax can be changed by modifying the header line as described in the [[Tutorial]].
 
+------
 
 To create a multi-file template :
 ```
@@ -126,6 +130,7 @@ Inside `my_second_template`, `plugin.py` is the entry point where you can parse 
 
 The content of the `root` directory will be put inside the destination the user provided, each file will be checked for a template header line, and if found, will be parsed and executed as for the self-contained single file template.
 
+------
 
 To install a template (or a directory containing template :
 
@@ -135,12 +140,14 @@ skbs install -s my_template -n <name>
 
 Where `<name>` should be replaced by the name you want to use to recall the template.
 
+------
 
 You can list installed template with :
 
 ```
 skbs list
 ```
+------
 
 ...Then you can recall any template in this list using :
 ```
