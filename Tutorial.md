@@ -557,7 +557,7 @@ Here is an example to illustrate it :
 
 ```
 Original file  │ Virtual output      │ Result in           │ Result in
-               │ (suppose a template │ keep_only_section=  │ keep_only_section=
+               │ (suppose a template │ keep_only_sections= │ keep_only_sections=
                │ file that has been  │ False               │ True
                │ processed)          │ mode (default)      │ mode
 ───────────────┼─────────────────────┼─────────────────────┼─────────────────────
