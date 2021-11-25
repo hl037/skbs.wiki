@@ -280,7 +280,7 @@ See click's documentation https://click.palletsprojects.com/en/8.0.x/#documentat
 
 This is some click boilerplate to retrieve the documentation. `ask_help` is True if the user invoked the template with `@help` as destination, or passed a `--help` argument to the template.
 
-Raising `EndOfPlugin` is the way to stop and say "we are done". If the user want the help, it's better to not output anything, and just stop here. Note that event if there are raw blocks before, no file will be written (it's buffered, and raising this exception won't write the buffer).
+Raising `EndOfPlugin` is the way to stop and say "we are done". If the user want the help, it's better to not output anything, and just stop here. Note that even if there are raw blocks before, no file will be written (it's buffered, and raising this exception won't write the buffer).
 
 Then `invokeCmd(main, args)` invoke the `main` commands with the built-in `args` containing the template user-provided arguments. This function cares about all the details to invoke click redirecting `click.echo` and not quitting. This also let you a chance to alter the arguments before passing them to click.
 
