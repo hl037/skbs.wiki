@@ -522,7 +522,7 @@ A template can flag files and directory as "optional". There are two ways.
  - Declare and set the `is_opt` to `True`. Note that this way is not possible for raw files (without the syntax header line, copied as they are)
  - Add a `_opt.` prefix to the file name, works everywhere.
 
-The `is_opt` is the preferred way, because you add some kind of "overwrite" template command line option to set or not the variable.
+The `is_opt` is the preferred way, because you can make it dynamic. For example, you can add a flag in the command-line to ask the user if (s)he want to overwrite.
 
 ### Prevent a file (or a directory) from being written
 
