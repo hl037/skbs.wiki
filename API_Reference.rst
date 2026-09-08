@@ -5,10 +5,14 @@ User API Reference
 plugin.py and single file templates
 ===================================
 
-invokeTemplate(template_name:str, dest:str, args:list[str], out_f:file | None: None)
-------------------------------------------------------------------------------------
+skbs.gen(template_name:str, dest:str='@', *args:str, out_f:file | None=None, result:dict-like | None=None)
+------------------------------------------------------------------------------------------------------------
 
-Invoke another template (``template_name``) generating to ``dest``, with ``args`` passed to it. If specified, and if the template is single-file, then ``out_f`` can optionally be passed to generate to a file like.
+Invoke another template (``template_name``), generating to ``dest``, with ``args`` passed to it. ``skbs`` is injected into plugin.py / per-file templates and only exposes ``gen`` - it's the same function you'd get from ``import skbs; skbs.gen(...)`` outside a template.
+
+``dest`` defaults to ``'@'``: this requires ``out_f`` (single-file templates only), which then receives the generated content directly instead of it being written to the filesystem. Inside a running template and ``out_f`` isn't given, ``'@'`` defaults to the calling file's own output stream instead. Any other ``dest`` is resolved relative to the calling template's own output directory (or, from a ``_template.`` acting on itself, the directory it governs) - escaping that template's own output root raises ``PluginError``. Outside a template, ``dest`` is relative to the current working directory, with no restriction.
+
+``result``, if given, is a dict-like object (``dict``, or ``Config``/``C()``) that gets filled (``result.update(...)``) with the final locals of a generated **single-file** template - output only, never used to pass variables into the called template. Ignored for multi-file templates.
 
 plugin.py
 =========
@@ -87,16 +91,23 @@ Tempiny as if you had imported it like ::
 
 Used to pass configuration and change the dialect depending to the file pattern.
 
-dest : str | None
------------------
+dest : pathlib.Path | None
+--------------------------
 
-Root output directory. ``None`` if ``ask_help`` is ``True``
+Root output directory. ``None`` if ``ask_help`` is ``True``.
+
+Never resolved to an absolute path by skbs (it's whatever the CLI argument was, as-is). This is a *different* ``dest`` than the one described below for per-file templates: to make this root available inside per-file templates, copy it onto ``plugin``/``_p`` (e.g. ``plugin.dest = dest``, see the default template's ``plugin.py``).
 
 parseCmd(click_opts_or_args...) : C
 -----------------------------------
 
 Parse the command line using the click option / arg decorators in argument, and produces a Dict-like with all option values.
-The options are also added to ``_p`` 
+The options are also added to ``_p``
+
+skbs : object
+-------------
+
+Only exposes ``skbs.gen(...)`` - see the ``skbs.gen(...)`` entry above for the full semantics. Also available in per-file templates (see ``Template files`` below), where ``dest``/output-stream resolution differs slightly.
 
 
 
@@ -162,14 +173,19 @@ Same as plugin, another shorter alias.
 dest : pathlib.Path
 -------------------
 
-Path of the current file relative to the destination
+Path of the current file relative to the destination. This is a *different* ``dest`` than the plugin-level root output directory (see above): calling ``.absolute()`` here resolves against the process cwd, not against the real destination root.
 
 C : <class skbs.pluginutils.Config>
 -----------------------------------
 
-``skbs.pluginutils.Config`` class alias to create quickly dict-compatible javascript-like object objects. 
+``skbs.pluginutils.Config`` class alias to create quickly dict-compatible javascript-like object objects.
 
 This class has a method ``register`` that can be used as a function or class decorator to insert it into the dict.
+
+skbs : object
+-------------
+
+Same ``skbs.gen(...)`` as in plugin.py (see the top of this document). Called with ``dest='@'`` (the default) and no explicit ``out_f``, it writes directly into the current file's own output; any other ``dest`` is resolved relative to this file's own output directory.
 
 include(path)
 -------------

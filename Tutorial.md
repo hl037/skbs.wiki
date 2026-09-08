@@ -1,8 +1,29 @@
 # Welcome to skbs !
 
-The old Readme page began to be quite... loooong... So I decided to write this tutorial as a quick start to the most wonderful template / bootstrap tool. By the way, it could also be used for code generation...
+This tutorial walks you through skbs step by step, from copying a plain file to generating a full directory tree with dynamic names and content — no prior knowledge of skbs required, just basic Python. Each section builds on the previous one and takes a couple of minutes; feel free to stop whenever you have what you need.
 
 (This tutorial is written for linux / bash... Adapt the shell commands for other systems)
+
+## Contents
+
+  * [Your first template](#your-first-template)
+  * [Install templates](#install-templates)
+    * [Installing from a git repository](#installing-from-a-git-repository)
+  * [Dynamic templates](#dynamic-templates)
+    * [Raw blocks](#raw-blocks)
+    * [Code blocks](#code-blocks)
+    * [Code expression](#code-expression)
+    * [Changing the syntax](#changing-the-syntax)
+  * [Using command line arguments](#using-command-line-arguments)
+  * [Directory based template](#directory-based-template)
+    * [Dynamic file name](#dynamic-file-name)
+    * [Dynamic directory name](#dynamic-directory-name)
+    * [Prevent overwriting](#prevent-overwriting)
+    * [Prevent a file (or a directory) from being written](#prevent-a-file-or-a-directory-from-being-written)
+  * [Placeholders and Sections](#placeholders-and-sections)
+    * [Sections](#sections)
+    * [Placeholders](#placeholders)
+  * [Composing templates: skbs.gen()](#composing-templates-skbsgen)
 
 First, create a sandbox directory :
 
@@ -25,17 +46,21 @@ Any file is actually a template...
 For example run the following:
 
 ```
-echo "Hello world, this is me life should be
-Fun for everyone" > my_first_template.txt
+cat > my_first_template.txt << 'EOF'
+Hello world, this is me life should be
+Fun for everyone
+EOF
 ```
 
-Then you can "execute" it (big word to mean "copy" in our example...) with : 
+Then you can generate the output with:
 
 ```
 skbs gen my_first_template.txt result.txt --
 ```
 
-The double dash at the end is optional... It's meant to separate skbs arguments from template arguments.
+`skbs gen` always means "generate the output from this template". Right now our template has no logic in it, so generating just... copies it. That will change very soon.
+
+The double dash at the end is optional for now — it's meant to separate skbs arguments from template arguments, and will matter once our templates actually take arguments.
 
 If you open `result.txt`, you will see it's content is the same as `my_first_template.txt`
 
@@ -60,6 +85,7 @@ skbs list
 You should have the following output:
 
 ```
+
 User-installed templates :
   my_first_template.txt
 
@@ -84,7 +110,17 @@ skbs install my_first_template.txt --symlink
 
 You can also change the name used once installed using the `-n` option (see `skbs install --help` for more details).
 
-Installing as a symlink is the recommended way, specially if your template is in a versioned (with git or other).
+Installing as a symlink is the recommended way, especially if your template is in a version-controlled repository (git or other).
+
+### Installing from a git repository
+
+If `src` looks like a git URL (`https://...`, `git@host:...`, anything ending in `.git`...) instead of a local path, `skbs install` clones it instead of copying it — no need to `git clone` it yourself first:
+
+```
+skbs install https://github.com/some-user/some-template.git
+```
+
+Unless you pass `-n`, the installed name mirrors where it came from (`domain-name.com/path...`) — here, `github.com/some-user/some-template` — so templates from different hosts or authors don't collide. This needs `git` on your `PATH`; skbs tells you clearly if it isn't.
 
 ## Dynamic templates
 
@@ -100,7 +136,7 @@ Such files have three types of "block":
  - Code expression blocks (which are embedded in a raw block)
 
 ### Raw blocks
-Raw blocks are everything that is not a python bock or expression. They are output as they are.
+Raw blocks are everything that is not a python block or expression. They are output as they are.
 
 ### Code blocks
 A Code block is a set of contiguous lines starting with a "statement line start" prefix (which is `##` by default). Code blocks are python code except that instead of the indent to delimit scope, we use a line containing a single `-`.
@@ -109,14 +145,16 @@ In detail, a line endings with `:`, increment the indent level for the following
 Example:
 
 ```
-echo "## a = 'world'
+cat > my_first_code_template.txt << 'EOF'
+## a = 'world'
 ## b = 42
 ## if b == 42:
 ##   c = 5
 ## -
 ## else:
 ##   c = 6
-## -" > my_first_code_template.txt
+## -
+EOF
 ```
 ...But this template will actually create an empty file...
 
@@ -124,9 +162,11 @@ Codes and raw blocks can be intermixed (and this is where it starts to get inter
 
 Try this template:
 ```
-echo "## for i in range(5):
+cat > my_first_INtrEsTinG_code_template.txt << 'EOF'
+## for i in range(5):
 Hello world, this me [...]
-## -" > my_first_INtrEsTinG_code_template.txt
+## -
+EOF
 
 skbs gen my_first_INtrEsTinG_code_template.txt INtrEsTinG_result.txt
 
@@ -148,9 +188,11 @@ The result of a python expression can be injected into a raw block. To do so, yo
 
 Example:
 ```
-echo "## for i in range(5):
+cat > my_first_very_INtrEsTinG_code_template.txt << 'EOF'
+## for i in range(5):
 {{i}}) Hello world, this me [...]
-## -" > my_first_very_INtrEsTinG_code_template.txt
+## -
+EOF
 
 skbs gen my_first_very_INtrEsTinG_code_template.txt very_INtrEsTinG_result.txt
 
@@ -174,10 +216,12 @@ Simply write a "Syntax header line" ("synheader line") like this at the top of y
 
 Example:
 ```
-echo '%% # <<__skbs_template__>>
+cat > latex_powa.txt << 'EOF'
+%% # <<__skbs_template__>>
 %% for i in range(5):
 <<i>>) Some complex math : $ \frac{{(5-3)}^{2+3}}{\pi} $
-%% -' > latex_powa.txt
+%% -
+EOF
 
 skbs gen latex_powa.txt latex_result.txt
 
@@ -195,18 +239,17 @@ As discussed earlier, template themselves can accept arguments. They are stored 
 For example, to accept key=value pairs, you can do the following:
 
 ```
-echo '## # {{__skbs_template__}}
-## d = { k.strip(): v.strip() for a in args for k, v in (a.split('"'"'='"'"'),) }
-Your name is {{d.get("name", "I don'"'"'t know")}}
-You are {{d.get("age", "(I don'"'"'t know)")}}
-' > you.txt
+cat > you.txt << 'EOF'
+## # {{__skbs_template__}}
+## d = { k.strip(): v.strip() for a in args for k, v in (a.split('='),) }
+Your name is {{d.get("name", "I don't know")}}
+You are {{d.get("age", "(I don't know)")}}
+EOF
 
 skbs gen you.txt me.txt -- age=23
 
 cat me.txt
 ```
-
-(The `'"'"'` expands to `'` after bash processed it... Open `you.txt` for a more readable version...)
 
 ...But a more versatile solution is to use click: https://click.palletsprojects.com/en/8.0.x/
 
@@ -241,6 +284,8 @@ This will create the following file :
 ## 
 ## invokeCmd(main, args)
 ```
+
+The next block is boilerplate you'll rarely type by hand — the default template generates it for you (`skbs gen @skbs.sft ... -- --click`). Skim it once to get the gist, you can always come back here later once you actually need to tweak it.
 
 Let's explain it line by line:
 
@@ -285,6 +330,43 @@ Raising `EndOfPlugin` is the way to stop and say "we are done". If the user want
 Then `invokeCmd(main, args)` invoke the `main` commands with the built-in `args` containing the template user-provided arguments. This function cares about all the details to invoke click redirecting `click.echo` and not quitting. This also let you a chance to alter the arguments before passing them to click.
 
 To display the help, a `__doc__` or alternatively (but deprecated) `help` global variable must be defined containing what will be sent to stderr.
+
+Don't want to depend on Click? Pass `--cyclopts` instead of `--click` when bootstrapping the template:
+
+```
+skbs gen @skbs.sft my_cool_template.txt -- --cyclopts
+```
+
+This generates the [cyclopts](https://cyclopts.readthedocs.io/) equivalent — shorter, since cyclopts can print its own help text directly instead of needing a separate `click.Context` dance:
+
+```
+## # {{__skbs_template__}}
+## __doc__ = """
+## Template my_cool_template.txt
+## """
+## _p = C()
+##
+## app = cyclopts.App(help=__doc__)
+## @app.default
+## def main(**kwargs):
+##   _p.update(kwargs)
+## -
+##
+## import io, contextlib
+## _buf = io.StringIO()
+## with contextlib.redirect_stdout(_buf):
+##   app.help_print([])
+## -
+## __doc__ = _buf.getvalue()
+##
+## if ask_help :
+##  raise EndOfPlugin()
+## -
+##
+## invokeCmdCyclopts(app, args)
+```
+
+`cyclopts` is always available (it's what skbs's own CLI is built on), while `click` is an optional dependency — install it with `pip install skbs[click]` if you pick the Click flavor. If a template tries to use `click` without it installed, it fails with a clear message telling you how to install it, instead of a raw import error.
 
 ## Directory based template
 
@@ -353,7 +435,7 @@ Try this :
 
 ```
 cd my_first_dir_template/root
-echo "A very useful file" > dunnot_d3l3t3.txt
+echo "A very useful file" > dont_delete_me.txt
 cd ../..
 skbs gen my_first_dir_template my_first_output
 ```
@@ -362,7 +444,7 @@ Notice this time, my\_first\_output is a directory, and the file we created insi
 
 Files inside root can also be template, just add the template syntax header line !
 
-For example, let's cpp class template :
+For example, let's build a cpp class template :
 
 First, create the file tree :
 
@@ -416,7 +498,7 @@ invokeCmd(main, args)
 
 Then, class.h and class.cpp.
 
-Uh oh, the files are named "class.cpp", but we are almost sure, the user won't name its class "Class" (moreover, it's quite close from the "class" keyword...)
+Uh oh, the files are named "class.cpp", but we can be almost sure the user won't name their class "Class" (moreover, it's quite close to the "class" keyword...)
 
 But no worry, skbs support dynamic filename...
 
@@ -424,7 +506,7 @@ But no worry, skbs support dynamic filename...
 
 Let's continue the `cpp/class` template we started in the previous section.
 
-As stated, you can dynamically change a template file name, and it's quite trivial I don't know why I dedicate a section to this (spoiler alert : just for it to appear in the table of content...).
+It's simpler than it sounds: you can dynamically change a template file's name.
 
 In a template file, you can declare a `new_path` variable, that is either a `str` or a `pathlib.Path`. The file will be put at this place, relative to the template root directory (the destination the user supply when invoking the template.)
 
@@ -438,7 +520,7 @@ new_path = dest.with_name('new_name')
 
 This way works across subdirectories.
 
-Here are a real application with or cpp/class template :
+Here's a real application with our cpp/class template :
 
 class.h:
 ```
@@ -501,17 +583,59 @@ class.cpp:
 
 ```
 
+Let's put it to use:
+
+```
+skbs gen cpp/class my_class -- --author "Léo" -b public Base1 -b private Base2 MyClass
+```
+
+This generates `my_class/myclass.h` and `my_class/myclass.cpp` (note the lowercase filename, thanks to `new_path`):
+
+```cpp
+// myclass.h
+/*
+ * Author : Léo
+ */
+#ifndef MYCLASS_H
+#define MYCLASS_H
+
+class MyClass : public Base1, private Base2{
+public:
+  MyClass();
+  ~MyClass();
+  
+};
+
+#endif // MYCLASS_H
+```
+
+```cpp
+// myclass.cpp
+/*
+ * Author : Léo
+ */
+#include "myclass.h"
+
+MyClass::MyClass() :
+  Base1(),
+  Base2(){
+
+}
+
+MyClass::~MyClass(){
+
+}
+```
+
+The class name, the author comment, the header guard, and the base class list all came from a single command line — try it again without `--author` or with a single base class to see it adapt.
+
 ### Dynamic directory name
 
 And what about a directory ?
 
-This one uses an "obscure" feature from before version 2...
+You can have a file named `_template.` inside a directory. It's a python file, and anything possible in a regular template file, you can do in it too — it just affects the whole directory (and its content) instead of a single file.
 
-You can have a file `_template.` inside a directory. This file is a python file, and anything possible in a regular template file, you can do in it too, and it will affect the directory (and all its content).
-
-For example, you can set `new_path`, and the whole directory will be put at `new_path`
-
-Don't bother about the name for now, some explanation can be found in [[Advanced and Obscure features]]
+For example, you can set `new_path` in it, and the whole directory will be put at `new_path`.
 
 ### Prevent overwriting
 
@@ -526,7 +650,7 @@ The `is_opt` is the preferred way, because you can make it dynamic. For example,
 
 ### Prevent a file (or a directory) from being written
 
-Sometimes, you could want to provide some optional features to your template, and output a file or not depending on an option. Another use case is if a same file system node that could be either a file either a directory depending on the context.
+Sometimes, you could want to provide some optional features to your template, and output a file or not depending on an option. Another use case is if the same filesystem node could be either a file or a directory depending on the context.
 
 To prevent a file / directory to be output, you can use the `exclude()` function. Calling it will stop evaluating the current file and will tell to skbs to skip it / exclude it from the output.
 
@@ -605,7 +729,7 @@ For example to match 2 lines before and one after, set `m = -2` and `n = 1`.
 
 Internally, the algorithm knows where are the section from the virtual output thanks to the `beginSection()`/`endSection()` calls.
 Then, for each line from the original file, it checks for the first section which beginning matches the line. Then it steps lines in the file until the end of the section matches. Once the beginning and the end of the section matched, the section is popped to avoid matching again. If the end of file is reached without finding the end of the section, it tries the next one.
-Once The end of file is reached, the replacements are made according to the rules above.
+Once the end of file is reached, the replacements are made according to the rules above.
 
 This way, sections can be dynamically created, and matched in an intuitive way, even across for loops... The only limitation as of v2.1 is that sections cannot be nested (They will in some future versions).
 
@@ -614,7 +738,7 @@ This callback should return `True` if `lines[i]` is the first line in section (w
 
 `beginSection` also accepts an `overwrite` parameter. When set to `True`, the content from the original file's section will always be used, and when `False`, the content from virtual output will. If left unset or None, it behaves like the previous example.
 
-It can also be to a callable object with this signature : `overwrite(original: list[str], virtual: list[str], ctx: Callable[[], 'Context']) -> list[str]`. Where `origninal` and `virtual` are the content of the matched sections, and `ctx` is a callable to obtain the context. It returns an object with the following attributes (read-only):
+It can also be to a callable object with this signature : `overwrite(original: list[str], virtual: list[str], ctx: Callable[[], 'Context']) -> list[str]`. Where `original` and `virtual` are the content of the matched sections, and `ctx` is a callable to obtain the context. It returns an object with the following attributes (read-only):
 
  - `o` : Original file :
     - `o.lines` : original file lines
@@ -640,6 +764,61 @@ It is then possible to supply a `placeholder` argument to `beginSection` with th
 Note : since the section definitions are in the template, it is not possible to have a section in the original file not matched in the virtual input. Either a section matched in the original file either not. Thus, the placeholders are meaningless if `keep_only_section` is `True`.
 Though, in such case, no error will be raised so that no additional logic is required to toggle `keep_only_sections`.
 
+## Composing templates: skbs.gen()
+
+Templates aren't limited to generating their own files — they can call other templates too, which is handy to build a bigger template out of smaller reusable ones. `skbs` is injected in `plugin.py` and in per-file templates, and exposes a single function: `gen(template_name, dest='@', *args, out_f=None, result=None)`.
+
+Let's create and install a small reusable template first :
+
+```
+cat > greeting.txt << 'EOF'
+## # {{__skbs_template__}}
+## name = args[0] if args else 'World'
+Hello, {{name}}!
+EOF
+skbs install greeting.txt
+```
+
+From `plugin.py`, `dest` is resolved relative to the destination the user asked for, so a `dest` like `'hello.txt'` lands right there :
+
+```
+mkdir -p composed/root
+cat > composed/plugin.py << 'EOF'
+plugin = C()
+skbs.gen('@greeting.txt', 'hello.txt', 'Alice')
+EOF
+skbs gen composed out --
+cat out/hello.txt
+```
+
+```
+Hello, Alice!
+```
+
+The default `dest='@'` means "don't write a separate file — inject the output right here". Used from inside a per-file template, it writes straight into that file's own output, right where the call happens :
+
+```
+cat > wrapper.txt << 'EOF'
+## # {{__skbs_template__}}
+## skbs.gen('@greeting.txt', '@', 'Bob')
+EOF
+skbs gen wrapper.txt out2.txt --
+cat out2.txt
+```
+
+```
+Hello, Bob!
+```
+
+(`dest='@'` outside of a running template - e.g. calling `skbs.gen()` from a plain Python script via `import skbs` - requires an explicit `out_f` instead, since there's no calling template's output to fall back to.)
+
+A few more things worth knowing :
+
+  * `dest` can't escape the current template's own output directory - trying raises a clear `PluginError` instead of writing somewhere unexpected.
+  * `*args` are passed to the called template exactly like the `ARGS` you'd put after `--` on the command line (`'Alice'` above ends up as `args[0]` in `greeting.txt`).
+  * `result`, if you pass a dict-like object (a plain `dict`, or `C()`), gets filled with the called template's final variables - but only for single-file templates, and only *after* generation (there's no way to pass variables *into* the called template this way). Useful when you need something the called template computed, not just its generated output.
+
+See the API_Reference for the exact semantics.
 
 
 
