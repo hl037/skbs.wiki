@@ -251,93 +251,14 @@ skbs gen you.txt me.txt -- age=23
 cat me.txt
 ```
 
-...But a more versatile solution is to use click: https://click.palletsprojects.com/en/8.0.x/
-
-Skbs has first-class support with this library. The default skbs template even provide a `--click/-c` option to add the click boilerplate.
+...But a more versatile solution is to use a real CLI parser. Skbs's own CLI is built on [cyclopts](https://cyclopts.readthedocs.io/), and it's always available (no extra dependency to install). The default skbs template even provides a `--cyclopts` option to add the cyclopts boilerplate.
 It is always a good practice to use the default templates to create new ones:
-
-```
-skbs gen @skbs.sft my_cool_template.txt -- --click
-```
-
-This will create the following file : 
-
-```
-## # {{__skbs_template__}}
-## __doc__ = """
-## Template my_cool_template.txt
-## """
-## _p = C()
-## 
-## @click.command(help=__doc__)
-## def main(**kwargs):
-##   _p.update(kwargs)
-## -
-## 
-## with click.Context(main) as ctx:
-##   __doc__ = main.get_help(ctx)
-## -
-## 
-## if ask_help :
-##  raise EndOfPlugin()
-## -
-## 
-## invokeCmd(main, args)
-```
-
-The next block is boilerplate you'll rarely type by hand — the default template generates it for you (`skbs gen @skbs.sft ... -- --click`). Skim it once to get the gist, you can always come back here later once you actually need to tweak it.
-
-Let's explain it line by line:
-
-```
-## # {{__skbs_template__}}
-```
-... Declare the tempiny syntax (the default one). This can be changed with the `--syn <statement line start> <begin expression> <end expression` template option.
-
-```
-## _p = C()
-```
-
-`C()` creates a dict-like that maps attributes to its items (accessible with `[]`).
-`_p` Is the built-in name "plugin variables". Here, since it's a single file template, it's not defined, thus we match the name here. (Note: single file templates were added afterward in the development process. Later in this tutorial, we will talk about directory-based template, and this will make sense)
-
-```
-## @click.command(help=__doc__)
-## def main(**kwargs):
-##   _p.update(kwargs)
-## -
-```
-
-This is the click main command (it could be a group by the way). By default, it injects all options and argument into `_p`.
-See click's documentation https://click.palletsprojects.com/en/8.0.x/#documentation for more details on how to write a CLI.
-
-```
-## with click.Context(main) as ctx:
-##   __doc__ = main.get_help(ctx)
-## -
-## 
-## if ask_help :
-##  raise EndOfPlugin()
-## -
-## 
-## invokeCmd(main, args)
-```
-
-This is some click boilerplate to retrieve the documentation. `ask_help` is True if the user invoked the template with `@help` as destination, or passed a `--help` argument to the template.
-
-Raising `EndOfPlugin` is the way to stop and say "we are done". If the user want the help, it's better to not output anything, and just stop here. Note that even if there are raw blocks before, no file will be written (it's buffered, and raising this exception won't write the buffer).
-
-Then `invokeCmd(main, args)` invoke the `main` commands with the built-in `args` containing the template user-provided arguments. This function cares about all the details to invoke click redirecting `click.echo` and not quitting. This also let you a chance to alter the arguments before passing them to click.
-
-To display the help, a `__doc__` or alternatively (but deprecated) `help` global variable must be defined containing what will be sent to stderr.
-
-Don't want to depend on Click? Pass `--cyclopts` instead of `--click` when bootstrapping the template:
 
 ```
 skbs gen @skbs.sft my_cool_template.txt -- --cyclopts
 ```
 
-This generates the [cyclopts](https://cyclopts.readthedocs.io/) equivalent — shorter, since cyclopts can print its own help text directly instead of needing a separate `click.Context` dance:
+This will create the following file : 
 
 ```
 ## # {{__skbs_template__}}
@@ -366,7 +287,88 @@ This generates the [cyclopts](https://cyclopts.readthedocs.io/) equivalent — s
 ## invokeCmdCyclopts(app, args)
 ```
 
-`cyclopts` is always available (it's what skbs's own CLI is built on), while `click` is an optional dependency — install it with `pip install skbs[click]` if you pick the Click flavor. If a template tries to use `click` without it installed, it fails with a clear message telling you how to install it, instead of a raw import error.
+The next block is boilerplate you'll rarely type by hand — the default template generates it for you (`skbs gen @skbs.sft ... -- --cyclopts`). Skim it once to get the gist, you can always come back here later once you actually need to tweak it.
+
+Let's explain it line by line:
+
+```
+## # {{__skbs_template__}}
+```
+... Declare the tempiny syntax (the default one). This can be changed with the `--syn <statement line start> <begin expression> <end expression` template option.
+
+```
+## _p = C()
+```
+
+`C()` creates a dict-like that maps attributes to its items (accessible with `[]`).
+`_p` Is the built-in name "plugin variables". Here, since it's a single file template, it's not defined, thus we match the name here. (Note: single file templates were added afterward in the development process. Later in this tutorial, we will talk about directory-based template, and this will make sense)
+
+```
+## app = cyclopts.App(help=__doc__)
+## @app.default
+## def main(**kwargs):
+##   _p.update(kwargs)
+## -
+```
+
+This defines the CLI's default command (cyclopts also supports subcommands, see its own docs for that). By default, it injects all parsed options and arguments into `_p`.
+See cyclopts's documentation https://cyclopts.readthedocs.io/ for more details on how to write a CLI (typed parameters, positional arguments, repeated options...).
+
+```
+## import io, contextlib
+## _buf = io.StringIO()
+## with contextlib.redirect_stdout(_buf):
+##   app.help_print([])
+## -
+## __doc__ = _buf.getvalue()
+##
+## if ask_help :
+##  raise EndOfPlugin()
+## -
+##
+## invokeCmdCyclopts(app, args)
+```
+
+`app.help_print([])` prints cyclopts's own help text, which `redirect_stdout` captures into `__doc__` — no need for anything like a separate `Context` dance. `ask_help` is True if the user invoked the template with `@help` as destination, or passed a `--help` argument to the template.
+
+Raising `EndOfPlugin` is the way to stop and say "we are done". If the user want the help, it's better to not output anything, and just stop here. Note that even if there are raw blocks before, no file will be written (it's buffered, and raising this exception won't write the buffer).
+
+Then `invokeCmdCyclopts(app, args)` invokes `app` with the built-in `args` containing the template user-provided arguments. This function cares about all the details of running a cyclopts app without it calling `sys.exit()` on you, redirecting its output, and turning anything it prints into a `PluginError` if something goes wrong.
+
+To display the help, a `__doc__` or alternatively (but deprecated) `help` global variable must be defined containing what will be sent to stderr.
+
+Prefer [Click](https://click.palletsprojects.com/en/8.0.x/)? It's an optional dependency — install it with `pip install skbs[click]` first — then pass `--click` instead of `--cyclopts` when bootstrapping the template:
+
+```
+skbs gen @skbs.sft my_cool_template.txt -- --click
+```
+
+This generates the click equivalent:
+
+```
+## # {{__skbs_template__}}
+## __doc__ = """
+## Template my_cool_template.txt
+## """
+## _p = C()
+## 
+## @click.command(help=__doc__)
+## def main(**kwargs):
+##   _p.update(kwargs)
+## -
+## 
+## with click.Context(main) as ctx:
+##   __doc__ = main.get_help(ctx)
+## -
+## 
+## if ask_help :
+##  raise EndOfPlugin()
+## -
+## 
+## invokeCmd(main, args)
+```
+
+`@click.command(...)`/`main`/`invokeCmd(main, args)` play the same role as `cyclopts.App`/`main`/`invokeCmdCyclopts(app, args)` above — `invokeCmd` takes care of the click-specific details (redirecting `click.echo`, not exiting the process) the same way `invokeCmdCyclopts` does for cyclopts. If a template tries to use `click` without it installed, it fails with a clear message telling you how to install it, instead of a raw import error.
 
 ## Directory based template
 
@@ -392,7 +394,7 @@ my_template/
 To understand better, let's generate the bootstrap for this kind of template
 
 ```
-skbs gen @skbs my_first_dir_template -- --click
+skbs gen @skbs my_first_dir_template -- --cyclopts
 ```
 
 Here is the content of plugin.py :
@@ -410,19 +412,24 @@ except:
 
 plugin = C()
 
-@click.command(help=__doc__)
+app = cyclopts.App(help=__doc__)
+@app.default
 def main(**kwargs):
   plugin.update(kwargs)
 
-with click.Context(main) as ctx:
-  __doc__ = main.get_help(ctx)
+import io, contextlib
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+  app.help_print([])
+__doc__ = _buf.getvalue()
 
 if ask_help :
   raise EndOfPlugin()
 
-invokeCmd(main, args)
-
+invokeCmdCyclopts(app, args)
 ```
+
+(Prefer Click? Same trade-off as before: pass `--click` instead, see the previous section.)
 
 If you recall, it's almost exactly the same as the single file template header. The only difference is that it is raw python (no need for code blocks etc. since this file is only an entry point).
 
@@ -457,7 +464,7 @@ cpp/class
 ```
 
 ```
-skbs gen @skbs cpp/class -- --click
+skbs gen @skbs cpp/class -- --cyclopts
 touch cpp/class/root/class.h
 touch cpp/class/root/class.cpp
 ```
@@ -477,24 +484,32 @@ except:
   from skbs.pluginutils import IsNotAModuleOrScriptError
   raise IsNotAModuleOrScriptError()
 
+from typing import Annotated
+
 plugin = C()
 
-@click.command(help=__doc__)
-@click.option('--author', '-a', type=str, default=None, help="Author's name") # The author option. If no author is passed, None is the default value
-@click.option('--base', '-b', type=(str, str), multiple=True) # The base option, you can pass it multiple time for multiple inheritance
-@click.argument('name') # The name argument
-def main(**kwargs):
-  plugin.update(kwargs)
+app = cyclopts.App(help=__doc__)
+@app.default
+def main(
+  name: str, # The name argument
+  author: Annotated[str | None, cyclopts.Parameter(name=['--author', '-a'])] = None, # If no author is passed, None is the default value
+  base: Annotated[list[tuple[str, str]], cyclopts.Parameter(name=['--base', '-b'])] = (), # Repeatable: pass -b multiple times for multiple inheritance
+):
+  plugin.update(dict(name=name, author=author, base=base))
 
-with click.Context(main) as ctx:
-  __doc__ = main.get_help(ctx)
+import io, contextlib
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+  app.help_print([])
+__doc__ = _buf.getvalue()
 
 if ask_help :
   raise EndOfPlugin()
 
-invokeCmd(main, args)
-
+invokeCmdCyclopts(app, args)
 ```
+
+(With Click, this would be the same `--author`/`--base`/`name` shape, just spelled with `@click.option(...)`/`@click.argument(...)` decorators instead of typed parameters — see the previous section for the trade-off.)
 
 Then, class.h and class.cpp.
 
